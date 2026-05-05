@@ -23,30 +23,34 @@
 ## 快速開始
 
 ### 1. 安裝依賴套件
-
+首次執行前，必須安裝必要的套件（如 express, bcryptjs 等）：
 ```bash
 npm install
 ```
 
 ### 2. 設定環境變數
+專案需要 `.env` 檔案來儲存機密設定（如 JWT_SECRET）。請複製範例檔：
 
-複製 `.env.example` 為 `.env` 並修改設定：
-
+**Windows CMD:**
+```cmd
+copy .env.example .env
+```
+**Git Bash / PowerShell / Mac / Linux:**
 ```bash
 cp .env.example .env
 ```
 
 ### 3. 啟動伺服器
-
 ```bash
-# 開發模式 (自動重啟)
 npm run dev
-
-# 生產模式
-npm start
 ```
 
-伺服器將運行在 `http://localhost:3000`。
+伺服器將運行在 `http://localhost:3000`。啟動後直接開啟瀏覽器訪問該網址即可使用網頁版介面。
+
+### ⚠️ 常見問題排除
+- **Error: ENOENT: no such file or directory**: 確認你的終端機路徑是否已經進入 `ThreadLite` 資料夾 (`cd ThreadLite`)。
+- **Error: secretOrPrivateKey must have a value**: 確認你是否已完成步驟 2 建立 `.env` 檔案。
+- **連線被拒 (ERR_CONNECTION_REFUSED)**: 確認終端機是否顯示 `Server running...`，若無顯示請檢查是否有報錯。
 
 ## API 端點說明
 
