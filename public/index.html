@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ThreadLite</title>
+  <style>
+    body { font-family: -apple-system, sans-serif; max-width: 600px; margin: 2rem auto; padding: 0 1rem; background: #fafafa; }
+    .card { background: white; padding: 1.5rem; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); margin-bottom: 1rem; }
+    input, textarea, button { width: 100%; padding: 0.5rem; margin: 0.5rem 0; border-radius: 4px; border: 1px solid #ccc; box-sizing: border-box; }
+    button { background: #0095f6; color: white; border: none; cursor: pointer; font-weight: bold; }
+    button:hover { background: #0081d6; }
+    button.secondary { background: #ccc; color: #333; }
+    .post { border-bottom: 1px solid #eee; padding: 1rem 0; }
+    .post:last-child { border-bottom: none; }
+    .hidden { display: none; }
+    h1, h2 { color: #333; }
+    .msg { color: green; font-size: 0.9rem; }
+    .error { color: red; font-size: 0.9rem; }
+    .meta { color: #888; font-size: 0.8rem; margin-top: 4px; }
+  </style>
+</head>
+<body>
+
+  <h1>ThreadLite</h1>
+
+  <!-- 登入/註冊區 -->
+  <div id="auth-section" class="card">
+    <h2>登入 / 註冊</h2>
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="密碼">
+    <input id="username" type="text" placeholder="使用者名稱 (註冊用)">
+    <div id="auth-msg" class="msg"></div>
+    <button onclick="register()">註冊</button>
+    <button class="secondary" onclick="login()">登入</button>
+  </div>
+
+  <!-- 發文區 (登入後顯示) -->
+  <div id="app-section" class="card hidden">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <span id="welcome-msg" style="font-weight: bold;"></span>
+      <button style="width: auto; padding: 0.2rem 0.8rem; background: #333;" onclick="logout()">登出</button>
+    </div>
+    <hr>
+    <textarea id="post-content" rows="3" placeholder="發生什麼新鮮事？"></textarea>
+    <button onclick="createPost()">發布</button>
+  </div>
+
+  <!-- 動態牆 -->
+  <div id="feed-section">
+    <h2>動態牆</h2>
+    <button style="margin-bottom: 1rem;" onclick="loadFeed()">重新整理</button>
+    <div id="posts-container"></div>
+  </div>
+
+  <script>
+    const API = '/api';
+    let token = localStorage.getItem('token');
+
+    // 初始化
+    if (token) {
+      showLoggedIn();
+    }
+    loadFeed();
+
+    async function register() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+      const username = document.getElementById('username').value;
+
+      const res = await fetch(`${API}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, username })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        showMsg('auth-msg', '註冊成功！請登入', 'msg');
+      } else {
+        showMsg('auth-msg', data.error || '註冊失敗', 'error');
+      }
+    }
+
+    async function login() {
+      const email = document.getElementById('email').value;
+      const password = document.getElementById('password').value;
+
+      const res = await fetch(`${API}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      if (res.ok) {
+        token = data.token;
+        localStorage.setItem('token', token);
+        showLoggedIn();
+        showMsg('auth-msg', '', 'msg');
+      } else {
+        showMsg('auth-msg', data.error || '登入失敗', 'error');
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem('token');
+      token = null;
+      location.reload();
+    }
+
+    function showLoggedIn() {
+      document.getElementById('auth-section').classList.add('hidden');
+      document.getElementById('app-section').classList.remove('hidden');
+      document.getElementById('welcome-msg').textContent = '你好！';
+    }
+
+    function showMsg(id, text, className) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = className;
+    }
+
+    async function createPost() {
+      const content = document.getElementById('post-content').value;
+      if (!content) return;
+
+      const res = await fetch(`${API}/posts`, {
+        method: 'POST',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ content })
+      });
+      
+      if (res.ok) {
+        document.getElementById('post-content').value = '';
+        loadFeed();
+      } else {
+        alert('發文失敗');
+      }
+    }
+
+    async function loadFeed() {
+      const res = await fetch(`${API}/posts`);
+      const data = await res.json();
+      const container = document.getElementById('posts-container');
+      container.innerHTML = '';
+
+      if (!data.posts.length) {
+        container.innerHTML = '<p style="text-align:center; color:#888;">目前沒有貼文</p>';
+        return;
+      }
+
+      data.posts.forEach(post => {
+        const div = document.createElement('div');
+        div.className = 'card post';
+        div.innerHTML = `
+          <div style="font-weight: bold; margin-bottom: 4px;">${post.username || '匿名'} ID:${post.userId.slice(-4)}</div>
+          <p>${post.content}</p>
+          <div class="meta">
+            <span>❤️ ${post.likes}</span> &nbsp; 
+            <span>${new Date(post.createdAt).toLocaleString()}</span>
+          </div>
+          ${token ? `<button style="margin-top:8px; width:auto; font-size:0.8rem; padding:4px 8px;" onclick="likePost('${post.id}')">按讚</button>` : ''}
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    async function likePost(id) {
+      const res = await fetch(`${API}/posts/${id}/like`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) loadFeed();
+    }
+  </script>
+</body>
+</html>
